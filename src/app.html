@@ -1364,6 +1364,11 @@ nav.tabs .pill3 button[aria-current="page"] .pxi { animation: pop .45s cubic-bez
 /* koppen staan meteen op hun vaste plek: zelfde afstand bovenin als tijdens scrollen */
 .screen > .topnav, .screen > .bar-top { top: calc(10px + env(safe-area-inset-top, 0px)) !important; margin-top: -10px; }
 .shd { top: calc(10px + env(safe-area-inset-top, 0px)) !important; }
+
+.duo-note { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: rgba(122,174,255,.1); border: 1px solid rgba(122,174,255,.25); font-size: 13px; color: #c9d6ee; line-height: 1.35; }
+.duo-note b { color: #fff; }
+.exm__who { margin: -6px 0 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.exm__who span { color: #c9d6ee; }
 </style>
 
 <div class="logo-loader" id="loader" data-logo-loader-init aria-hidden="true">
@@ -1518,7 +1523,7 @@ const S = {
   me: ls.get('ijzer:me', null),
   route: { name: ['home', 'browse', 'progress', 'profile'].includes(ls.get('ijzer:tab', 'home')) ? ls.get('ijzer:tab', 'home') : 'home' }, stack: [],
   data: { workouts: [], body: [], profiles: [], exercises: [], templates: [], plans: [], photos: [], steps: [], health: [] }, day: null, pex: null,
-  log: { tpl: 'push', date: null, time: '07:00', dur: '', kcal: '', partner: '' },
+  log: { tpl: undefined, date: null, time: '07:00', dur: '', kcal: '', partner: '' },
   mode: 'loading',
   progEx: null, progMetric: 'e1rm', who: 'me', together: false, bodyBoth: false, sheet: null,
   browse: { tab: 'all', level: null, group: null, sort: 'pop', q: '', showFilter: false },
@@ -1638,9 +1643,17 @@ function setsThisWeek(u) {
   for (const w of activityOf(u)) if (parseDate(w.date) >= ws) for (const e of w.ex || []) if (out[e.group] != null) out[e.group] += e.sets?.length || 0;
   return out;
 }
+// Is deze planning al gedaan? (iemand van de planning heeft die dag dezelfde training gelogd)
+function planDone(pl) { const who = [pl.user, pl.partner].filter(Boolean); return S.data.workouts.some((w) => w.date === pl.date && w.tpl === pl.tpl && who.includes(w.user) && !w.pending); }
+// Komende planningen: vanaf vandaag, nog niet gedaan, en een samen geplande training maar één keer
+function upcomingPlans() {
+  const seen = new Set(); const pad = (t) => String(t || '07:00').padStart(5, '0');
+  return S.data.plans.filter((x) => x.date >= todayStr() && tplById(x.tpl) && !planDone(x))
+    .sort((a, b) => (a.date + pad(a.time)).localeCompare(b.date + pad(b.time)) || (a.user === S.me ? -1 : 1))
+    .filter((x) => { const k = x.date + '|' + pad(x.time) + '|' + x.tpl; if (seen.has(k)) return false; seen.add(k); return true; });
+}
 function nextPlanFor(u, fitOnly = false) {
-  return S.data.plans.filter((x) => (x.user === u || x.partner === u) && x.date >= todayStr() && tplById(x.tpl) && (!fitOnly || !tplById(x.tpl).sport))
-    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
+  return upcomingPlans().filter((x) => (x.user === u || x.partner === u) && (!fitOnly || !tplById(x.tpl).sport))[0] || null;
 }
 // Standaard training = de eerstvolgende geplande; anders de laatst gedane fitness-training.
 function nextTpl(u) {
@@ -2197,7 +2210,7 @@ function viewLog() {
     <div class="bar-top"><button class="circle" data-act="back" aria-label="Terug">${IC.back}</button><h1>Achteraf toevoegen</h1><span></span></div>
     <div><h1>Training vergeten te loggen?</h1><p class="muted" style="margin:6px 0 0">Kies de training, wanneer en hoelang. Daarna vul je je sets in.</p></div>
     <section class="card"><h2>Welke training?</h2>
-      <div class="chips">${allTpl().map((x) => `<button class="chip" data-act="log-tpl" data-id="${x.id}" aria-pressed="${L.tpl === x.id}">${esc(x.short)}</button>`).join('')}<button class="chip" data-act="log-tpl" data-id="" aria-pressed="${!L.tpl}">Eigen</button></div></section>
+      <div class="chips">${allTpl().map((x) => `<button class="chip" data-act="log-tpl" data-id="${x.id}" aria-pressed="${L.tpl === x.id}">${esc(x.short)}</button>`).join('')}<button class="chip" data-act="log-tpl" data-id="" aria-pressed="${L.tpl === ''}">Eigen</button></div></section>
     <section class="card"><h2>Met wie?</h2>${partnerSeg(L.partner || '', 'log-partner')}</section>
     <section class="card">
       <div class="grid2"><label class="f">Datum<input class="in" type="date" id="log-date" max="${todayStr()}" value="${L.date}"></label>
@@ -2581,7 +2594,7 @@ function viewHome() {
   const dSteps = stepKcal(S.me, D); const dKcal = dayWs.reduce((a, w) => a + kcalOf(w), 0) + (liveW ? kcalOf(liveW) : 0) + dSteps, dMin = dayWs.reduce((a, w) => a + durMin(w), 0), dSets = dayWs.reduce((a, w) => a + (w.user === S.me ? wStats(w).sets : 0), 0);
   const steps = stepsOf(S.me, D); const stepGoal = p.stepGoal || 10000;
   const wMin = thisWeek.reduce((a, w) => a + durMin(w), 0), wSets = thisWeek.reduce((a, w) => a + (w.user === S.me ? wStats(w).sets : 0), 0), wKcal = thisWeek.reduce((a, w) => a + kcalOf(w), 0) + Array.from({ length: 7 }, (_, i) => dateKey(wsStart + i * DAY)).reduce((a, d) => a + stepKcal(S.me, d), 0);
-  const plans = S.data.plans.filter((x) => x.date >= todayStr()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const plans = upcomingPlans();
   const recent = dedupPairs(S.data.workouts).sort((a, b) => parseDate(b.date) - parseDate(a.date) || (b.end || 0) - (a.end || 0));
   const pending = S.data.workouts.filter((w) => w.user === S.me && w.pending);
   const myNext = plans.filter(planForMe).slice(0, 5);
@@ -3188,7 +3201,9 @@ function nextCard(pl) {
 function setupCarousel() {
   const c = $('#tcar'); if (!c) return; const dots = [...document.querySelectorAll('.tdots button')];
   const upd = () => { const w = c.firstElementChild.offsetWidth + 10; const i = Math.round(c.scrollLeft / w); dots.forEach((d, k) => d.classList.toggle('on', k === i)); };
-  c.addEventListener('scroll', upd, { passive: true }); upd();
+  c.addEventListener('scroll', upd, { passive: true });
+  if (S.tcarI) c.scrollLeft = S.tcarI * (c.firstElementChild.offsetWidth + 10);
+  c.addEventListener('scroll', () => { const w = c.firstElementChild.offsetWidth + 10; S.tcarI = Math.round(c.scrollLeft / w); }, { passive: true }); upd();
 }
 setInterval(() => document.querySelectorAll('.cd[data-ts]').forEach((el) => { el.textContent = countdown(+el.dataset.ts); }), 30000);
 function planItem(pl) {
@@ -3379,12 +3394,20 @@ function viewSession() {
     <div class="sess__top"><button class="circle" data-act="${d.editing ? 'edit-cancel' : 'go'}" data-r="home" aria-label="Terug">${IC.back}</button><button class="circle" data-act="sess-menu" aria-label="Meer">${IC.dots}</button></div>
     <h1 class="sess__date">${dateTxt}</h1>
     <p class="sess__sub"><span>${dotNum(doneN, 'sm')} van ${d.ex.length} oefeningen klaar</span>${tp ? `<span class="plate ${tp.cls || 't-custom'}">${esc(tp.short)}</span>` : ''}${d.partner ? `<span class="who-mini">${wAvs({ user: d.user || S.me, partner: d.partner })}</span>` : ''}</p>
+    ${d.partner ? `<div class="duo-note">${wAvs({ user: d.user || S.me, partner: d.partner })}<span><b>Samen, ieder z’n eigen gewichten.</b> ${esc(userOf(d.partner === S.me ? d.user : d.partner)?.name || other().name)} ziet deze training ook en vult zelf zijn sets in. Jij vult alleen die van jou in.</span></div>` : ''}
     <div class="elist sesslist" id="elist">${cards || '<div class="card empty">Nog geen oefeningen. Voeg er een toe.</div>'}</div>
     <button class="addline" data-act="pick-ex">${PX_PLUS}<span>Oefening</span></button>
   </div>
   <div class="dock sess__dock"><div class="wrap"><button class="pill-cta" data-act="finish">${d.editing ? 'Opslaan' : 'Training afronden'} <span class="pill-cta__a">${PX_CHECK}</span></button></div></div>`;
 }
 // Lightbox per oefening: sets afvinken, gewichten via draaiwiel
+// Sets van de trainingspartner bij dezelfde training (alleen ter info, klein)
+function twinSets(exId) {
+  if (!draft?.partner) return null; const me = draft.user || S.me; const them = draft.partner === me ? null : draft.partner; if (!them) return null;
+  const pairId = draft.editing ? S.data.workouts.find((w) => w.id === draft.editing)?.pair || draft.editing : null; if (!pairId) return null;
+  const w = S.data.workouts.find((x) => x.user === them && x.pair === pairId); const e = w?.ex?.find((x) => x.id === exId);
+  return e?.sets?.length ? { name: userOf(them).name, sets: e.sets } : null;
+}
 function bestSet(sets, kind) { let b = null, bs = -1; for (const s of sets) { const sc = setScore({ kg: num(s.kg) || 0, reps: num(s.reps) || 0 }, kind); if (sc > bs) { bs = sc; b = s; } } return b ? { s: b, score: bs } : null; }
 function exSetModal(i) {
   const e = draft?.ex[i]; if (!e) return null; const u = draft.user || S.me;
@@ -3398,7 +3421,9 @@ function exSetModal(i) {
   const f = e.sets.filter(setFilled).length;
   const val = (s) => (s === undefined || s === '' || s == null ? null : s);
   const unit = e.kind === 'time' ? 's' : 'reps';
+  const tw = draft.partner ? twinSets(e.id) : null;
   return `<h2 class="exm__t">${esc(e.name)}</h2>
+    ${draft.partner ? `<p class="exm__who">${dotu(userOf(u))} Jouw gewichten${tw ? ` · <span>${esc(tw.name)}: ${tw.sets.map((x) => fmtSet(x, e.kind)).join(' · ')}</span>` : ` · ${esc(other().name)} vult zijn eigen in`}</p>` : ''}
     ${isPR ? `<div class="exm__pr"><span class="exm__pri">${IC.trophy}</span><b>Nieuw record</b><span>${fmtSet({ kg: num(curBest.s.kg) || 0, reps: num(curBest.s.reps) || 0 }, e.kind).replace('×', ' kg × ')}</span></div>` : ''}
     <div class="exm__stats"><div><small>Sets</small><b>${f}<em> / ${e.sets.length}</em></b><div class="segs sm">${e.sets.map((s) => `<i class="${setFilled(s) ? 'on' : ''}"></i>`).join('')}</div></div>
       <div><small>Vorige keer</small><b>${last ? (e.kind === 'kg' ? nf(last.top) + ' kg' : last.top) : '–'}</b><span>${last ? `${last.sets.length} × ${last.sets[0]?.reps ?? ''}` : 'eerste keer'}</span></div>
@@ -3980,15 +4005,16 @@ document.addEventListener('click', async (ev) => {
     }
     case 'w-open': openModal({ type: 'workout', id: t.dataset.id }); break;
     case 'w-more': closeModal(); go('workout', { id: t.dataset.id }); break;
-    case 'log-on': closeModal(); S.log.date = t.dataset.d; S.log.tpl = S.log.tpl ?? nextTpl(S.me).id; go('log'); break;
+    case 'log-on': closeModal(); S.log.date = t.dataset.d; S.log.tpl = undefined; go('log'); break;
     case 'partner': draft.partner = t.dataset.v; saveDraft(); render(); break;
     case 'log-partner': S.log.partner = t.dataset.v; S.log.date = $('#log-date').value; S.log.time = $('#log-time').value; S.log.dur = $('#log-dur').value; S.log.kcal = $('#log-kcal').value; render(); break;
-    case 'go': if (t.dataset.r === 'log') { S.log.date = S.log.date || todayStr(); S.log.tpl = S.log.tpl ?? nextTpl(S.me).id; } go(t.dataset.r); break;
+    case 'go': if (t.dataset.r === 'log') { S.log.date = S.log.date || todayStr(); S.log.tpl = undefined; } go(t.dataset.r); break;
     case 'photo': S.photoSlot = t.dataset.slot; $('#photo-in').value = ''; $('#photo-in').click(); break;
     case 'photo-del': await Store.del('photos', t.dataset.slot); render(); break;
     case 'log-tpl': S.log.tpl = t.dataset.id; S.log.date = $('#log-date').value; S.log.time = $('#log-time').value; S.log.dur = $('#log-dur').value; S.log.kcal = $('#log-kcal').value; render(); break;
     case 'log-go': {
       if (draft) { toast('Rond eerst je lopende training af.'); break; }
+      if (S.log.tpl === undefined) { toast('Kies eerst welke training je deed.'); break; }
       const L = S.log; L.date = $('#log-date').value || todayStr(); L.time = $('#log-time').value || '07:00'; L.dur = $('#log-dur').value; L.kcal = $('#log-kcal').value;
       if (L.date > todayStr()) { toast('Die datum ligt in de toekomst. Plan hem liever in.'); break; }
       const tp = L.tpl ? tplById(L.tpl) : null;
@@ -3996,7 +4022,7 @@ document.addEventListener('click', async (ev) => {
       draft = { id: uid(), manual: true, partner: L.partner || '', user: S.me, tpl: tp?.id || 'custom', name: tp ? tp.name : 'Eigen training', date: L.date, start: parseDate(L.date) + ((hh || 0) * 60 + (mi || 0)) * 60000,
         dur: L.dur || String(tp ? tplMeta(tp).min : 45), kcal: L.kcal, note: '', ex: [], cur: 0, pausedMs: 0 };
       for (const id of tp?.ex || []) addExToDraft(id);
-      saveDraft(); S.log = { tpl: null, date: null, time: '07:00', dur: '', kcal: '', partner: '' }; go('active', {}, { replace: true }); break;
+      saveDraft(); S.log = { tpl: undefined, date: null, time: '07:00', dur: '', kcal: '', partner: '' }; go('active', {}, { replace: true }); break;
     }
     case 'fill-last': {
       const e = cur(); const last = lastSession(S.me, e.id, draft.editing);
@@ -4021,9 +4047,9 @@ document.addEventListener('click', async (ev) => {
       if (A.mode === 'log') {
         if (A.kind === 'padel') { startPadel(); break; }
         if (draft) { toast('Rond eerst je lopende training af.'); break; }
-        S.log = { tpl: nextTpl(S.me).id, date: todayStr(), time: DEFAULT_TIME, dur: '', kcal: '', partner: '' }; go('log'); break;
+        S.log = { tpl: undefined, date: todayStr(), time: DEFAULT_TIME, dur: '', kcal: '', partner: '' }; go('log'); break;
       }
-      S.planf = { kind: A.kind, tpl: A.kind === 'padel' ? 'padel' : nextTpl(S.me).id, day: todayStr(), time: DEFAULT_TIME, partner: A.kind === 'padel' ? other().id : '' }; S.pickM = null; go('planform'); break;
+      S.planf = { kind: A.kind, tpl: A.kind === 'padel' ? 'padel' : undefined, day: todayStr(), time: DEFAULT_TIME, partner: A.kind === 'padel' ? other().id : '' }; S.pickM = null; go('planform'); break;
     }
     case 'pf-tpl': S.planf.tpl = t.dataset.id; render(); break;
     case 'plan-partner': S.plan.partner = t.dataset.v; render(); break;
@@ -4033,6 +4059,7 @@ document.addEventListener('click', async (ev) => {
     case 'pm-next': S.pickM.m++; if (S.pickM.m > 11) { S.pickM.m = 0; S.pickM.y++; } S.pickM.auto = false; render(); break;
     case 'pf-time': S.planf.time = t.dataset.t; render(); break;
     case 'pf-save': {
+      if (!S.planf.tpl) { toast('Kies eerst welke training.'); break; }
       const F = S.planf; const pl = { user: F.user || S.me, tpl: F.tpl, date: F.day, time: F.time, partner: F.partner || '' };
       const oldPl = F.id ? S.data.plans.find((x) => x.id === F.id) : null; if (oldPl?.ex && oldPl.tpl === F.tpl) pl.ex = oldPl.ex;
       if (await Store.put('plans', F.id || uid(), pl)) { toast(F.id ? `Aangepast: ${relDay(pl.date).toLowerCase()} om ${pl.time}.` : `Ingepland: ${relDay(pl.date).toLowerCase()} om ${pl.time}.`); S.planf = null; S.add = null; go('home'); }
