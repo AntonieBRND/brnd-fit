@@ -916,7 +916,7 @@ nav.tabs button.plus svg { stroke: var(--on-orange); stroke-width: 2.6; }
 .legend i { width: 12px; height: 4px; border-radius: 2px; background: var(--c); }
 .plate { --c: var(--muted); display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
 .plate::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
-.t-padel { --c: var(--padel); } .t-push { --c: var(--blue); } .t-pull { --c: var(--white); } .t-legs { --c: var(--soft-orange); } .t-custom, .t-extra { --c: var(--muted); }
+.t-padel { --c: var(--padel); } .t-push { --c: var(--blue); } .t-pull { --c: var(--white); } .t-legs { --c: var(--soft-orange); } .t-custom, .t-extra { --c: var(--muted); } .t-upper { --c: #9b8cff; } .t-lower { --c: #ffcf6b; }
 .ring { width: 52px; height: 52px; flex: none; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -1484,8 +1484,10 @@ const BASE_TPL = [
     desc: 'Trekdag voor een brede rug en sterke biceps. Pulldowns en rows voor breedte en dikte, face pulls voor gezonde schouders, curls als afsluiter.' },
   { id: 'legs', short: 'Legs', name: 'Benen · Buik', cls: 't-legs', cat: 'split', ex: ['squat', 'leg-press', 'rdl', 'leg-curl', 'leg-ext', 'calf', 'crunch-m', 'plank'],
     desc: 'Benen en buik. Squat en leg press voor kracht, RDL en curls voor de hamstrings, en een core-blok met crunches en plank als finisher.' },
-  { id: 'upper', short: 'Upper', name: 'Bovenlichaam kracht', cls: 't-extra', cat: 'extra', level: 1, ex: ['bench', 'row', 'ohp', 'pulldown', 'bb-curl', 'pushdown'],
-    desc: 'Het hele bovenlichaam in één sessie. Handig als je een week maar twee keer kunt.' },
+  { id: 'upper', short: 'Upper body', name: 'Borst · Rug · Schouders · Armen', cls: 't-upper', cat: 'split', level: 1, ex: ['chest-press', 'pulldown', 'shoulder-press-m', 'cable-row', 'pec-deck', 'reverse-pec', 'cable-curl', 'rope-pushdown'],
+    desc: 'Push en pull in één: het hele bovenlichaam op één dag. Borst en rug om en om, dan schouders (voor en achter) en afsluiten met biceps en triceps.' },
+  { id: 'lower', short: 'Lower body', name: 'Benen · Billen · Buik', cls: 't-lower', cat: 'split', level: 1, ex: ['leg-press', 'rdl', 'leg-ext', 'leg-curl', 'hip-thrust', 'abduction', 'calf', 'crunch-m'],
+    desc: 'Het hele onderlichaam: leg press en RDL voor kracht, dan quads en hamstrings apart, billen en kuiten, en een korte buikset.' },
   { id: 'full', short: 'Full body', name: 'Alles in één', cls: 't-extra', cat: 'extra', level: 2, ex: ['squat', 'bench', 'row', 'ohp', 'rdl', 'plank'],
     desc: 'Zes basisoefeningen voor je hele lijf. Zwaar en efficiënt.' },
   { id: 'arms', short: 'Armen', name: 'Biceps · Triceps pump', cls: 't-extra', cat: 'extra', level: 0, ex: ['db-curl', 'rope-pushdown', 'hammer', 'pushdown', 'cable-curl', 'oh-ext'],
@@ -1868,7 +1870,7 @@ function weekly(u, weeks, fn) {
   const ws = weekStart(Date.now());
   return Array.from({ length: weeks }, (_, i) => { const st = ws - (weeks - 1 - i) * 7 * DAY; return activityOf(u).filter((w) => { const t = parseDate(w.date); return t >= st && t < st + 7 * DAY; }).reduce((a, w) => a + fn(w), 0); });
 }
-const tplColor = (cls) => ({ 't-push': 'var(--blue)', 't-pull': 'var(--white)', 't-legs': 'var(--soft-orange)', 't-padel': 'var(--padel)' }[cls] || 'var(--muted)');
+const tplColor = (cls) => ({ 't-push': 'var(--blue)', 't-pull': 'var(--white)', 't-legs': 'var(--soft-orange)', 't-padel': 'var(--padel)', 't-upper': '#9b8cff', 't-lower': '#ffcf6b' }[cls] || 'var(--muted)');
 const dateKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
 
