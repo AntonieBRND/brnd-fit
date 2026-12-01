@@ -2106,7 +2106,7 @@ const faceHtml = (u, size = 46) => `<span class="face" style="--uc:${u.color};wi
 const dotu = (u) => `<span class="dotu" style="--uc:${u.color}">${esc(u.name[0])}</span>`;
 // Avatargroep: één rondje = alleen, twee overlappende rondjes = samen
 const avs = (ids) => `<span class="avs" title="${[...new Set(ids)].filter(Boolean).map((id) => esc(userOf(id).name)).join(' & ')}">${[...new Set(ids)].filter(Boolean).map((id) => dotu(userOf(id))).join('')}</span>`;
-const wAvs = (w) => avs([w.user, w.partner]);
+const wAvs = (w) => avs([w.user, w.partner || w._with]);
 const plAvs = (pl) => avs([pl.user, pl.partner, ...(S.data.plans.some((x) => x.id !== pl.id && x.user !== pl.user && x.date === pl.date && x.time === pl.time && x.tpl === pl.tpl) ? [USERS.find((u) => u.id !== pl.user).id] : [])]);
 const other = () => USERS.find((u) => u.id !== S.me) || USERS[1];
 const relDay = (d) => { const diff = Math.round((parseDate(d) - parseDate(todayStr())) / DAY); return diff === 0 ? 'Vandaag' : diff === 1 ? 'Morgen' : fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -2376,7 +2376,17 @@ function twinLine(twin, exId) {
   const txt = !te ? 'deed deze niet' : !te.sets.length ? 'nog niet ingevuld' : te.sets.map((s) => fmtSet(s, te.kind)).join(' · ');
   return `<small class="twin">${dotu(u)} <span>${txt}</span></small>`;
 }
-const dedupPairs = (list) => [...list].sort((a, b) => (a.user === S.me ? -1 : 1) - (b.user === S.me ? -1 : 1)).filter((w, i, arr) => !w.pair || arr.findIndex((x) => x.pair === w.pair) === i);
+// Samen getraind = één regel: gekoppelde trainingen (pair), én losse trainingen van Antonie en Mels op dezelfde dag met hetzelfde schema
+const dedupPairs = (list) => {
+  const out = []; const seen = new Map();
+  for (const w of [...list].sort((a, b) => (a.user === S.me ? -1 : 1) - (b.user === S.me ? -1 : 1))) {
+    const k1 = w.pair ? 'p:' + w.pair : null; const k2 = 'd:' + w.date + '|' + (w.tpl || w.name || '');
+    const byDay = seen.get(k2); const hit = (k1 && seen.get(k1)) || (byDay && byDay.user !== w.user && !byDay._paired ? byDay : null);
+    if (hit) { hit._paired = true; if (!hit.partner && hit.user !== w.user) hit._with = w.user; continue; }
+    const c = { ...w }; out.push(c); if (k1) seen.set(k1, c); if (!byDay) seen.set(k2, c);
+  }
+  return out;
+};
 const whoIds = (v) => (v === 'me' ? [S.me] : v === 'other' ? [other().id] : USERS.map((u) => u.id));
 function whoSeg(key) {
   const v = S[key] || 'both';
